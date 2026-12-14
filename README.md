@@ -1,5 +1,5 @@
 # LaunchPad
-
+![CI](https://github.com/KatariDeepesh/launchpad/actions/workflows/ci.yml/badge.svg)
 A GitOps deployment platform built around a small Notes API. The goal: every change is tested, scanned and shipped to Kubernetes automatically, with monitoring built in.
 
 > 🚧 Work in progress: see the [Roadmap](#roadmap) for what's built and what's next.
@@ -64,8 +64,8 @@ tests/
 
 - [x] Notes API with database and tests
 - [x] Linting and formatting
-- [ ] Docker and docker-compose (PostgreSQL, Redis caching)
-- [ ] CI pipeline with GitHub Actions (lint, test, build, Trivy scan, push to GHCR)
+- [x] Docker and docker-compose (PostgreSQL)
+- [x] CI pipeline with GitHub Actions (lint, test, build, push to GHCR)
 - [ ] Kubernetes deployment with Helm on kind
 - [ ] Infrastructure as code with Terraform
 - [ ] GitOps with Argo CD
