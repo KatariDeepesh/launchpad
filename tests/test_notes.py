@@ -48,3 +48,11 @@ def test_delete_note(client):
 def test_empty_title_is_rejected(client):
     response = client.post("/notes", json={"title": ""})
     assert response.status_code == 422
+
+
+def test_list_works_without_redis(client):
+    # Tests run without REDIS_URL, so the cache is off and every read is a MISS
+    create_note(client)
+    response = client.get("/notes")
+    assert response.status_code == 200
+    assert response.headers["X-Cache"] == "MISS"
