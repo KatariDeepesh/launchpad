@@ -9,7 +9,7 @@ api:
   replicas: 3
   image:
     repository: ghcr.io/katarideepesh/launchpad
-    tag: "3eb51c889b873e205eb1b1d113a81f90fee0cd11"
+    tag: "387cf18f19c96af718a17c5b4b6319075480709e"
 postgres:
   auth:
     # Created by Terraform with a random password, so no password is stored in Git.
