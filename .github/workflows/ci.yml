@@ -26,6 +26,10 @@ jobs:
         run: ruff format --check .
       - name: Run tests
         run: python -m pytest -v
+      - name: Lint Helm chart
+        run: |
+          helm lint charts/launchpad
+          helm template launchpad charts/launchpad > /dev/null
 
   build:
     name: Build, scan and push image
@@ -67,4 +71,4 @@ jobs:
         if: github.event_name == 'push'
         run: |
           docker push ${{ env.IMAGE }}:${{ github.sha }}
-          docker push ${{ env.IMAGE }}:latest
+          docker push ${{ env.IMAGE }}:latest 
