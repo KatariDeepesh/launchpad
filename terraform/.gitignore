@@ -1,0 +1,25 @@
+# Terraform files that must never be committed.
+
+# Downloaded providers (recreated by "terraform init").
+.terraform/
+
+# State: the record of what Terraform created. It contains secrets
+# (the Postgres password, the cluster's client key), so it stays on your machine.
+*.tfstate
+*.tfstate.*
+.terraform.tfstate.lock.info
+
+# Saved plans, crash logs and local variable files (may hold secrets).
+*.tfplan
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+
+# Local-only overrides.
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Note: .terraform.lock.hcl is NOT ignored. Commit it, like a requirements file.
