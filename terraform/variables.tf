@@ -1,5 +1,8 @@
 # Inputs. Each has a default, so "terraform apply" works with no extra flags.
-# Override one with -var, e.g.: terraform apply -var="api_replicas=3"
+# Override one with -var, e.g.: terraform apply -var="git_revision=my-branch"
+#
+# Terraform builds the platform (cluster, Argo CD, the password Secret).
+# What runs inside it (image tag, replicas) lives in Git, in charts/launchpad/values-kind.yaml.
 
 variable "cluster_name" {
   description = "Name of the kind cluster."
@@ -14,30 +17,31 @@ variable "node_image" {
 }
 
 variable "namespace" {
-  description = "Namespace the app is installed into."
+  description = "Namespace the app is deployed into."
   type        = string
   default     = "launchpad"
 }
 
-variable "api_image_repository" {
-  description = "Docker image for the API. It must exist in your local Docker (docker images)."
+variable "argocd_chart_version" {
+  description = "Version of the argo-cd Helm chart (10.20.12 installs Argo CD v3.6.6)."
   type        = string
-  default     = "launchpad"
+  default     = "10.20.12"
 }
 
-variable "api_image_tag" {
-  description = "Tag of the API image."
+variable "argocd_apps_chart_version" {
+  description = "Version of the argocd-apps Helm chart, which creates the Argo CD Application."
   type        = string
-  default     = "k8s"
+  default     = "2.0.10"
 }
 
-variable "api_replicas" {
-  description = "How many API pods to run."
-  type        = number
-  default     = 2
+variable "git_repo_url" {
+  description = "Git repository Argo CD watches. It must be public (or Argo CD needs credentials)."
+  type        = string
+  default     = "https://github.com/KatariDeepesh/launchpad.git"
+}
 
-  validation {
-    condition     = var.api_replicas >= 1 && var.api_replicas <= 5
-    error_message = "api_replicas must be between 1 and 5."
-  }
+variable "git_revision" {
+  description = "Branch, tag or commit Argo CD deploys from."
+  type        = string
+  default     = "main"
 }

@@ -1,47 +1,26 @@
-# Inputs. Each has a default, so "terraform apply" works with no extra flags.
-# Override one with -var, e.g.: terraform apply -var="git_revision=my-branch"
-#
-# Terraform builds the platform (cluster, Argo CD, the password Secret).
-# What runs inside it (image tag, replicas) lives in Git, in charts/launchpad/values-kind.yaml.
+# Which Terraform version and which providers (plugins) this project needs.
+# "~> 0.13" means 0.13.x only; "~> 3.3" means any 3.x from 3.3 up.
+# The exact versions picked are recorded in .terraform.lock.hcl (commit that file).
 
-variable "cluster_name" {
-  description = "Name of the kind cluster."
-  type        = string
-  default     = "launchpad"
-}
+terraform {
+  required_version = ">= 1.10"
 
-variable "node_image" {
-  description = "kind node image, which sets the Kubernetes version. This is the default of kind v0.33.0."
-  type        = string
-  default     = "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5"
-}
-
-variable "namespace" {
-  description = "Namespace the app is deployed into."
-  type        = string
-  default     = "launchpad"
-}
-
-variable "argocd_chart_version" {
-  description = "Version of the argo-cd Helm chart (10.20.12 installs Argo CD v3.6.6)."
-  type        = string
-  default     = "10.20.12"
-}
-
-variable "argocd_apps_chart_version" {
-  description = "Version of the argocd-apps Helm chart, which creates the Argo CD Application."
-  type        = string
-  default     = "2.0.10"
-}
-
-variable "git_repo_url" {
-  description = "Git repository Argo CD watches. It must be public (or Argo CD needs credentials)."
-  type        = string
-  default     = "https://github.com/KatariDeepesh/launchpad.git"
-}
-
-variable "git_revision" {
-  description = "Branch, tag or commit Argo CD deploys from."
-  type        = string
-  default     = "main"
+  required_providers {
+    kind = {
+      source  = "tehcyx/kind"
+      version = "~> 0.13"
+    }
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 3.6"
+    }
+    helm = {
+      source  = "hashicorp/helm"
+      version = "~> 3.3"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.9"
+    }
+  }
 }
