@@ -1,0 +1,11 @@
+LaunchPad is installed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+
+1. Watch the pods start:
+   kubectl get pods -n {{ .Release.Namespace }} -w
+
+2. Open the API on your machine:
+   kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "launchpad.fullname" . }}-api 8000:{{ .Values.api.service.port }}
+   Then browse to http://localhost:8000/docs
+
+3. Check it end to end:
+   helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
