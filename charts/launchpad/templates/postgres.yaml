@@ -1,20 +1,23 @@
+{{- $fullname := include "launchpad.fullname" . -}}
+{{- $auth := .Values.postgres.auth -}}
+{{- if not $auth.existingSecret }}
+# The chart's own password Secret, only when no existingSecret is given.
 apiVersion: v1
 kind: Secret
 metadata:
-  name: {{ include "launchpad.fullname" . }}-postgres
+  name: {{ $fullname }}-postgres
   labels:
     {{- include "launchpad.labels" . | nindent 4 }}
     app.kubernetes.io/component: postgres
 type: Opaque
 stringData:
-  POSTGRES_USER: {{ .Values.postgres.auth.username | quote }}
-  POSTGRES_PASSWORD: {{ .Values.postgres.auth.password | quote }}
-  POSTGRES_DB: {{ .Values.postgres.auth.database | quote }}
+  password: {{ $auth.password | quote }}
 ---
+{{- end }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ include "launchpad.fullname" . }}-postgres-data
+  name: {{ $fullname }}-postgres-data
   labels:
     {{- include "launchpad.labels" . | nindent 4 }}
     app.kubernetes.io/component: postgres
@@ -27,7 +30,7 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "launchpad.fullname" . }}-postgres
+  name: {{ $fullname }}-postgres
   labels:
     {{- include "launchpad.labels" . | nindent 4 }}
     app.kubernetes.io/component: postgres
@@ -43,18 +46,24 @@ spec:
       labels:
         {{- include "launchpad.selectorLabels" (dict "root" $ "component" "postgres") | nindent 8 }}
       annotations:
-        # Changing the password changes this hash, which restarts the pod.
-        checksum/secret: {{ .Values.postgres.auth | toJson | sha256sum }}
+        # Changing the auth values changes this hash, which restarts the pod.
+        checksum/secret: {{ $auth | toJson | sha256sum }}
     spec:
       containers:
         - name: postgres
           image: {{ .Values.postgres.image }}
           ports:
             - containerPort: 5432
-          envFrom:
-            - secretRef:
-                name: {{ include "launchpad.fullname" . }}-postgres
           env:
+            - name: POSTGRES_USER
+              value: {{ $auth.username | quote }}
+            - name: POSTGRES_DB
+              value: {{ $auth.database | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "launchpad.postgresSecretName" . }}
+                  key: password
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
           volumeMounts:
@@ -62,7 +71,7 @@ spec:
               mountPath: /var/lib/postgresql/data
           readinessProbe:
             exec:
-              command: ["pg_isready", "-U", {{ .Values.postgres.auth.username | quote }}]
+              command: ["pg_isready", "-U", {{ $auth.username | quote }}]
             initialDelaySeconds: 5
             periodSeconds: 5
           resources:
@@ -70,7 +79,7 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: {{ include "launchpad.fullname" . }}-postgres-data
+            claimName: {{ $fullname }}-postgres-data
 ---
 apiVersion: v1
 kind: Service

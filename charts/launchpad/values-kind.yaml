@@ -1,0 +1,16 @@
+# Settings for the kind cluster. Argo CD deploys this chart with values.yaml + this file.
+# This file is the desired state of the running environment: change it in Git and
+# Argo CD makes the cluster match.
+#
+# api.image.tag is written by CI after every successful build on main.
+# To roll back, revert the "Deploy ..." commit (git revert <commit>) and push.
+
+api:
+  replicas: 2
+  image:
+    repository: ghcr.io/katarideepesh/launchpad
+    tag: "3eb51c889b873e205eb1b1d113a81f90fee0cd11"
+postgres:
+  auth:
+    # Created by Terraform with a random password, so no password is stored in Git.
+    existingSecret: launchpad-postgres-auth

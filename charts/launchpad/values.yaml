@@ -23,11 +23,14 @@ api:
 
 postgres:
   image: postgres:16
-  # Dev-only credentials. Never commit real passwords; override them at install time.
   auth:
     username: launchpad
-    password: launchpad
     database: launchpad
+    # Dev-only password, used only when existingSecret is empty. Never commit a real one.
+    password: launchpad
+    # Name of a Secret (created outside the chart) with the password under the key "password".
+    # When set, the chart uses it and creates no password Secret of its own.
+    existingSecret: ""
   persistence:
     size: 1Gi
   resources:

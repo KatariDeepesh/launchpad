@@ -12,17 +12,6 @@ data:
   REDIS_URL: redis://{{ include "launchpad.redisHost" . }}:6379/0
   {{- end }}
 ---
-apiVersion: v1
-kind: Secret
-metadata:
-  name: {{ $fullname }}-api
-  labels:
-    {{- include "launchpad.labels" . | nindent 4 }}
-    app.kubernetes.io/component: api
-type: Opaque
-stringData:
-  DATABASE_URL: {{ printf "postgresql+psycopg://%s:%s@%s:5432/%s" $auth.username $auth.password (include "launchpad.postgresHost" .) $auth.database | quote }}
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -53,8 +42,16 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ $fullname }}-api
-            - secretRef:
-                name: {{ $fullname }}-api
+          env:
+            # The password comes from a Secret. Kubernetes then fills $(POSTGRES_PASSWORD)
+            # into DATABASE_URL, so the full URL never has to be stored anywhere.
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "launchpad.postgresSecretName" . }}
+                  key: password
+            - name: DATABASE_URL
+              value: {{ printf "postgresql+psycopg://%s:$(POSTGRES_PASSWORD)@%s:5432/%s" $auth.username (include "launchpad.postgresHost" .) $auth.database | quote }}
           readinessProbe:
             httpGet:
               path: /health

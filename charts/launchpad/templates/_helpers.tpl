@@ -34,3 +34,12 @@ app.kubernetes.io/component: {{ .component }}
 {{- define "launchpad.redisHost" -}}
 {{ include "launchpad.fullname" . }}-redis
 {{- end -}}
+
+{{/* Secret that holds the Postgres password (key "password"): yours, or the chart's own. */}}
+{{- define "launchpad.postgresSecretName" -}}
+{{- if .Values.postgres.auth.existingSecret -}}
+{{ .Values.postgres.auth.existingSecret }}
+{{- else -}}
+{{ include "launchpad.fullname" . }}-postgres
+{{- end -}}
+{{- end -}}
