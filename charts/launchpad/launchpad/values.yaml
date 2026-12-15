@@ -1,0 +1,52 @@
+# Default values for the LaunchPad chart.
+# Override any of these with -f my-values.yaml or --set key=value.
+
+api:
+  replicas: 2
+  image:
+    repository: launchpad
+    tag: k8s
+    pullPolicy: IfNotPresent
+  containerPort: 8000
+  service:
+    port: 80
+  # Non-secret settings go into a ConfigMap.
+  config:
+    cacheEnabled: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+postgres:
+  image: postgres:16
+  auth:
+    username: launchpad
+    database: launchpad
+    # Dev-only password, used only when existingSecret is empty. Never commit a real one.
+    password: launchpad
+    # Name of a Secret (created outside the chart) with the password under the key "password".
+    # When set, the chart uses it and creates no password Secret of its own.
+    existingSecret: ""
+  persistence:
+    size: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+redis:
+  image: redis:7-alpine
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
