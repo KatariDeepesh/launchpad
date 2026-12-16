@@ -50,3 +50,11 @@ redis:
     limits:
       cpu: 250m
       memory: 128Mi
+
+# Prometheus monitoring: a ServiceMonitor (scrape /metrics), alert rules and a Grafana
+# dashboard. Needs the Prometheus Operator CRDs (installed by kube-prometheus-stack), so it
+# is off by default and switched on in values-kind.yaml.
+monitoring:
+  enabled: false
+  # How often Prometheus scrapes the API's /metrics endpoint.
+  scrapeInterval: 15s
