@@ -1,5 +1,5 @@
-# The LaunchPad platform: cluster -> namespace + password Secret -> Argo CD -> Application.
-# Terraform builds the platform once. From then on Argo CD deploys the app from Git.
+# The LaunchPad platform: cluster -> namespace + password Secret -> Argo CD + monitoring
+# -> Application. Terraform builds the platform once. From then on Argo CD deploys the app from Git.
 
 # 1. The kind cluster (one control-plane node, like "kind create cluster").
 resource "kind_cluster" "this" {
@@ -112,12 +112,93 @@ resource "helm_release" "launchpad_app" {
               prune    = true # delete resources that were removed from Git
               selfHeal = true # undo changes made by hand in the cluster
             }
+            # If a sync fails (for example a CRD isn't there yet), try again instead of
+            # waiting for the next commit: after 10s, 20s, 40s, ... up to 5 times.
+            retry = {
+              limit = 5
+              backoff = {
+                duration    = "10s"
+                factor      = 2
+                maxDuration = "3m"
+              }
+            }
           }
         }
       }
     })
   ]
 
-  # The password Secret must exist before the pods that read it start.
-  depends_on = [kubernetes_secret_v1.postgres_auth]
+  # The password Secret must exist before the pods that read it start, and the
+  # monitoring CRDs (ServiceMonitor, PrometheusRule) before the chart objects that use them.
+  depends_on = [kubernetes_secret_v1.postgres_auth, helm_release.monitoring]
+}
+
+# 7. A random password for the Grafana "admin" user. Read it with:
+#    terraform output -raw grafana_admin_password
+resource "random_password" "grafana" {
+  length  = 24
+  special = false
+}
+
+# 8. Monitoring: kube-prometheus-stack = Prometheus Operator, Prometheus, Alertmanager,
+#    Grafana, node-exporter and kube-state-metrics, with ready-made dashboards and alerts.
+#    The chart is stored as an OCI artifact in GitHub's container registry.
+resource "helm_release" "monitoring" {
+  name             = "monitoring"
+  repository       = "oci://ghcr.io/prometheus-community/charts"
+  chart            = "kube-prometheus-stack"
+  version          = var.monitoring_chart_version
+  namespace        = "monitoring"
+  create_namespace = true
+
+  wait    = true
+  timeout = 600
+
+  values = [
+    yamlencode({
+      prometheus = {
+        prometheusSpec = {
+          scrapeInterval     = "15s" # how often targets are scraped (default 30s)
+          evaluationInterval = "15s" # how often alert rules are checked
+          retention          = "2d"  # a laptop doesn't need 10 days of history
+          # By default Prometheus only picks up ServiceMonitors and rules labelled with
+          # this Helm release. false = pick them up from every namespace, so the
+          # LaunchPad chart (deployed by Argo CD) needs no special label.
+          serviceMonitorSelectorNilUsesHelmValues = false
+          podMonitorSelectorNilUsesHelmValues     = false
+          ruleSelectorNilUsesHelmValues           = false
+          resources = {
+            requests = { cpu = "100m", memory = "400Mi" }
+            limits   = { memory = "1Gi" }
+          }
+        }
+      }
+      alertmanager = {
+        alertmanagerSpec = {
+          resources = {
+            requests = { cpu = "10m", memory = "32Mi" }
+            limits   = { memory = "128Mi" }
+          }
+        }
+      }
+      grafana = {
+        # Dashboards come from ConfigMaps labelled grafana_dashboard=1 in any namespace
+        # (the chart default). The LaunchPad dashboard is one of them.
+        defaultDashboardsTimezone = "browser"
+      }
+      # On kind these control-plane parts only listen on 127.0.0.1 inside the node, so
+      # Prometheus can't reach them and would raise "target down" alerts. Skip them.
+      kubeControllerManager = { enabled = false }
+      kubeScheduler         = { enabled = false }
+      kubeEtcd              = { enabled = false }
+      kubeProxy             = { enabled = false }
+    })
+  ]
+
+  set_sensitive = [
+    {
+      name  = "grafana.adminPassword"
+      value = random_password.grafana.result
+    }
+  ]
 }

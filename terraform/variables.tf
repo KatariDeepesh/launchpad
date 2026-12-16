@@ -1,7 +1,7 @@
 # Inputs. Each has a default, so "terraform apply" works with no extra flags.
 # Override one with -var, e.g.: terraform apply -var="git_revision=my-branch"
 #
-# Terraform builds the platform (cluster, Argo CD, the password Secret).
+# Terraform builds the platform (cluster, Argo CD, monitoring, the password Secret).
 # What runs inside it (image tag, replicas) lives in Git, in charts/launchpad/values-kind.yaml.
 
 variable "cluster_name" {
@@ -44,4 +44,10 @@ variable "git_revision" {
   description = "Branch, tag or commit Argo CD deploys from."
   type        = string
   default     = "main"
+}
+
+variable "monitoring_chart_version" {
+  description = "Version of the kube-prometheus-stack Helm chart (Prometheus, Alertmanager, Grafana)."
+  type        = string
+  default     = "96.2.2"
 }
