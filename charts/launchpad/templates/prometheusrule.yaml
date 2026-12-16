@@ -1,0 +1,42 @@
+{{- if .Values.monitoring.enabled }}
+{{- $fullname := include "launchpad.fullname" . -}}
+{{- $job := printf "%s-api" $fullname -}}
+# Alert rules, loaded into Prometheus by the Prometheus Operator.
+# An alert is "pending" while its expression is true, and "firing" once it has stayed true
+# for the "for" duration. Firing alerts are sent to Alertmanager.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $fullname }}-api
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  groups:
+    - name: launchpad-api
+      rules:
+        # No API pod is up: Prometheus has no target for the job, or none answers.
+        - alert: LaunchPadApiDown
+          expr: absent(up{job="{{ $job }}", namespace="{{ .Release.Namespace }}"} == 1)
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: The LaunchPad API is down
+            description: No pod of {{ $job }} in namespace {{ .Release.Namespace }} has answered a scrape for 1 minute.
+        # More than 5% of requests fail with a 5xx status over the last 5 minutes.
+        - alert: LaunchPadHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{job="{{ $job }}", namespace="{{ .Release.Namespace }}", status=~"5.."}[5m]))
+              /
+            sum(rate(http_requests_total{job="{{ $job }}", namespace="{{ .Release.Namespace }}"}[5m]))
+              > 0.05
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: The LaunchPad API is returning errors
+            # The inner double braces are a Prometheus template (filled in when the alert fires).
+            # The backticks around them tell Helm to print them unchanged.
+            description: "{{`{{ $value | humanizePercentage }}`}} of requests to {{ $job }} failed with a 5xx status in the last 5 minutes."
+{{- end }}

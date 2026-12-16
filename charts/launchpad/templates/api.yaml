@@ -38,7 +38,8 @@ spec:
           image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
           imagePullPolicy: {{ .Values.api.image.pullPolicy }}
           ports:
-            - containerPort: {{ .Values.api.containerPort }}
+            - name: http
+              containerPort: {{ .Values.api.containerPort }}
           envFrom:
             - configMapRef:
                 name: {{ $fullname }}-api
@@ -78,5 +79,7 @@ spec:
   selector:
     {{- include "launchpad.selectorLabels" (dict "root" $ "component" "api") | nindent 4 }}
   ports:
-    - port: {{ .Values.api.service.port }}
-      targetPort: {{ .Values.api.containerPort }}
+    # The port name is how the ServiceMonitor (servicemonitor.yaml) refers to this port.
+    - name: http
+      port: {{ .Values.api.service.port }}
+      targetPort: http

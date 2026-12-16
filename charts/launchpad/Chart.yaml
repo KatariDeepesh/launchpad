@@ -3,7 +3,7 @@ name: launchpad
 description: LaunchPad Notes API with PostgreSQL and Redis on Kubernetes
 type: application
 # Version of the chart itself. Bump it whenever you change anything in this folder.
-version: 0.2.0
+version: 0.3.0
 # Version of the app the chart deploys (informational).
 appVersion: "1.0.0"
 maintainers:

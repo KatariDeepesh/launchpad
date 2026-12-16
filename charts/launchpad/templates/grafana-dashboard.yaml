@@ -1,0 +1,13 @@
+{{- if .Values.monitoring.enabled }}
+# Grafana's sidecar watches every namespace for ConfigMaps labelled grafana_dashboard: "1"
+# and loads the JSON inside as a dashboard. So the dashboard lives in Git with the app.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "launchpad.fullname" . }}-dashboard
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  {{- (.Files.Glob "dashboards/*.json").AsConfig | nindent 2 }}
+{{- end }}

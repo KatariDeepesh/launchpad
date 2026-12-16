@@ -1,0 +1,21 @@
+{{- if .Values.monitoring.enabled }}
+{{- $fullname := include "launchpad.fullname" . -}}
+# Tells the Prometheus Operator: "scrape /metrics on every pod behind the API Service".
+# Prometheus finds the pods through the Service's endpoints, so new replicas are picked up
+# automatically. Each scraped series gets labels like job="launchpad-api", namespace, pod.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $fullname }}-api
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  selector:
+    matchLabels:
+      {{- include "launchpad.selectorLabels" (dict "root" $ "component" "api") | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.monitoring.scrapeInterval }}
+{{- end }}
