@@ -6,7 +6,7 @@
 # To roll back, revert the "Deploy ..." commit (git revert <commit>) and push.
 
 api:
-  replicas: 3
+  replicas: 0
   image:
     repository: ghcr.io/katarideepesh/launchpad
     tag: "b8808f5c8660124754782090045701904bc2c4a3"
