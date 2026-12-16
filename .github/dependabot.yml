@@ -1,0 +1,27 @@
+# Dependabot checks for new versions and opens a pull request for each update.
+# CI runs on every pull request, so an update is only merged when lint, tests and
+# the Trivy scan pass. Merging it to main deploys it like any other change.
+version: 2
+updates:
+  # GitHub Actions in .github/workflows/. Keeps the SHA pins and their "# vX.Y.Z" comments current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "CI"
+
+  # Python packages in requirements.txt and requirements-dev.txt.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Deps"
+    open-pull-requests-limit: 5
