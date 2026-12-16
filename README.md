@@ -20,10 +20,11 @@ A GitOps deployment platform built around a small Notes API. The goal: every cha
 - **Kubernetes with Helm**: one chart deploys the API (2 replicas, readiness and liveness probes), PostgreSQL (persistent volume) and Redis to a local kind cluster, with everything configurable in `values.yaml`
 - **Infrastructure as code with Terraform**: one `terraform apply` creates the kind cluster, the namespace, a random database password (stored as a Kubernetes Secret, never in Git) and installs Argo CD; `terraform destroy` removes it all
 - **GitOps with Argo CD**: Argo CD watches this repo and keeps the cluster matching `charts/launchpad/values-kind.yaml`. After every green build on `main`, CI writes the new image tag into that file; Argo CD deploys it within a minute. Manual changes in the cluster are reverted automatically (self-heal), and a rollback is a `git revert`
+- **Monitoring with Prometheus and Grafana**: the API exposes `/metrics` (requests by route and status, latency histogram, cache hits). Terraform installs kube-prometheus-stack; the Helm chart adds a ServiceMonitor, two alert rules (API down, error rate above 5%) and a Grafana dashboard, all deployed from Git by Argo CD
 
 ## Tech stack
 
-Python 3.12 · FastAPI · SQLAlchemy · PostgreSQL · Redis · Pydantic · pytest · ruff · Docker · docker-compose · GitHub Actions · Trivy · GHCR · Kubernetes (kind) · Helm · Terraform · Argo CD
+Python 3.12 · FastAPI · SQLAlchemy · PostgreSQL · Redis · Pydantic · pytest · ruff · Docker · docker-compose · GitHub Actions · Trivy · GHCR · Kubernetes (kind) · Helm · Terraform · Argo CD · Prometheus · Grafana · Alertmanager
 
 ## Run it with Docker (recommended)
 
@@ -54,6 +55,30 @@ kubectl port-forward -n launchpad svc/launchpad-api 8000:80
 ```
 
 Open http://localhost:8000/docs. For the Argo CD UI, run `terraform output` and use the `argocd_ui_command` and `argocd_password_command` it prints (user `admin`, http://localhost:8080). Remove everything with `terraform destroy`.
+
+## Monitoring
+
+Terraform installs [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack) in the `monitoring` namespace. With `monitoring.enabled: true` (set in `values-kind.yaml`) the chart adds:
+
+- a **ServiceMonitor**: Prometheus scrapes `/metrics` on every API pod every 15 seconds
+- a **PrometheusRule** with two alerts: `LaunchPadApiDown` (no API pod up for 1 minute) and `LaunchPadHighErrorRate` (more than 5% 5xx responses for 5 minutes)
+- the **LaunchPad API** Grafana dashboard (requests per second, error rate, p95 latency, pods up, cache hit ratio, CPU and memory per pod), stored as JSON in `charts/launchpad/dashboards/`
+
+```bash
+cd terraform
+terraform output -raw grafana_admin_password; echo
+kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80                        # Grafana, user admin
+kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 9090:9090   # Prometheus
+kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-alertmanager 9093:9093 # Alertmanager
+```
+
+Metrics the API exposes:
+
+| Metric | Type | Labels |
+|---|---|---|
+| `http_requests_total` | counter | `method`, `path` (route template), `status` |
+| `http_request_duration_seconds` | histogram | `method`, `path` |
+| `notes_cache_lookups_total` | counter | `result` (`hit` or `miss`) |
 
 ## How a change reaches the cluster
 
@@ -97,6 +122,7 @@ uvicorn app.main:app --reload
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/health` | Health check |
+| GET | `/metrics` | Prometheus metrics |
 | POST | `/notes` | Create a note |
 | GET | `/notes` | List all notes |
 | GET | `/notes/{id}` | Get one note |
@@ -133,22 +159,25 @@ app/
   models.py      # database table definitions
   schemas.py     # request/response validation
   cache.py       # Redis caching for the notes list
+  metrics.py     # Prometheus metrics and the /metrics endpoint
 tests/
   conftest.py    # test fixtures (isolated database per test)
   test_health.py
   test_notes.py
+  test_metrics.py
 .github/workflows/
   ci.yml         # CI/CD pipeline
 charts/launchpad/
   Chart.yaml     # chart name and version
   values.yaml    # every setting you can change (image, replicas, resources, credentials)
   values-kind.yaml # the kind environment Argo CD deploys (image tag written by CI)
-  templates/     # Kubernetes manifests with placeholders filled from values.yaml
+  templates/     # Kubernetes manifests (incl. ServiceMonitor, alert rules, dashboard ConfigMap)
+  dashboards/    # Grafana dashboard JSON
 terraform/
   versions.tf    # Terraform and provider versions
   providers.tf   # how the kind, kubernetes and helm providers connect
-  variables.tf   # inputs (cluster name, Argo CD versions, Git repo to watch)
-  main.tf        # kind cluster, namespace, password Secret, Argo CD, Argo CD Application
+  variables.tf   # inputs (cluster name, chart versions, Git repo to watch)
+  main.tf        # kind cluster, namespace, password Secret, Argo CD, monitoring, Argo CD Application
   outputs.tf     # values printed after apply
 Dockerfile
 compose.yaml
@@ -164,7 +193,8 @@ compose.yaml
 - [x] Kubernetes deployment with Helm on kind
 - [x] Infrastructure as code with Terraform
 - [x] GitOps with Argo CD
-- [ ] Monitoring with Prometheus and Grafana
+- [x] Monitoring with Prometheus and Grafana
+- [ ] Architecture diagram and project write-up
 
 ## License
 
