@@ -6,12 +6,14 @@ from sqlalchemy.orm import Session
 
 from app import cache, models, schemas
 from app.database import Base, engine, get_db
+from app.metrics import CACHE_LOOKUPS, setup_metrics
 
 Base.metadata.create_all(bind=engine)  # create the table if it doesn't exist
 
 DbSession = Annotated[Session, Depends(get_db)]
 
 app = FastAPI(title="LaunchPad Notes API")
+setup_metrics(app)
 
 
 @app.get("/health")
@@ -34,12 +36,14 @@ def list_notes(db: DbSession, response: Response):
     cached = cache.get_notes_list()
     if cached is not None:
         response.headers["X-Cache"] = "HIT"
+        CACHE_LOOKUPS.labels("hit").inc()
         return cached
 
     notes = db.scalars(select(models.Note)).all()
     data = [schemas.NoteRead.model_validate(n).model_dump(mode="json") for n in notes]
     cache.set_notes_list(data)
     response.headers["X-Cache"] = "MISS"
+    CACHE_LOOKUPS.labels("miss").inc()
     return data
 
 
